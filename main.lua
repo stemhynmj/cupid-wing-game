@@ -2,18 +2,18 @@ p = {x=0,y=0,speed = 200, w= 24, h=24, r = 24 }
 e = {}
 ourb = {}
 theirb = {}
-obulcool = 0.3
+obulcool = 0.2
 tslbullet= 0
 bulletsize  = 6
 lives = 3
 wave  = 1
-shipcool =2
+shipcool =1.5
 tslship =0
-
-
+enemybulletspeed = 120
+totaltime = 0
 function love.load()
   math.randomseed(os.time())
-  p.x, p.y = 400, 300
+  p.x, p.y = 400 - p.w/2, 300 - p.h/2
 end
 
 
@@ -26,11 +26,29 @@ local  function shoot()
     {
       w = bulletsize,
       h = bulletsize,
-      x = p.x - bulletsize/2,
-      y = p.y - p.r,
+      x = p.x + p.w/2 - bulletsize/2,
+      y = p.y + p.w/2,
       speed = -200
       
     })
+  
+  for i,ship in ipairs(e) do 
+    
+    if (math.random(1,10) == 1) then 
+    local dx = (p.x - ship.x)
+      local dy = (p.y - ship.y)
+      local dist = math.sqrt(dx*dx+ dy*dy)
+      table.insert(theirb,
+    {
+      w = bulletsize*2,
+      h = bulletsize*2,
+      x = ship.x - bulletsize,
+      y = ship.y + p.r,
+      speedx = dx/ dist *enemybulletspeed, 
+      speedy =  dy/dist *enemybulletspeed,
+    })
+    end
+  end
 end
 local function collide( a,  b)
   return a.x < b.x + b.w and
@@ -46,6 +64,7 @@ local function valid(thing)
 end
 local function updateBullets(dt)
   local remove ={}
+  enemybulletspeed = totaltime/10 *25 +100
   
   for i,bullet in ipairs(ourb) do
     bullet.y = bullet.y + bullet.speed * dt
@@ -53,10 +72,8 @@ local function updateBullets(dt)
       table.insert(remove,i)
     end
   end
+  for i=#remove,1,-1 do table.remove(ourb,remove[i]) end
 
-  for i,rem in ipairs(remove) do
-    table.remove(ourb,i)
-  end
    remove ={}
   
   for i,enemy in ipairs(e) do
@@ -65,11 +82,21 @@ local function updateBullets(dt)
       table.insert(remove,i)
     end
   end
+  for i=#remove,1,-1 do table.remove(e,remove[i]) end
 
-  for i,rem in ipairs(remove) do
-    table.remove(e,i)
+   remove ={}
+
+  for i,enemyb in ipairs(theirb) do
+
+    enemyb.y = enemyb.y + enemyb.speedy * dt
+    enemyb.x = enemyb.x + enemyb.speedx * dt
+    if (valid(enemyb) == false)  then 
+      table.insert(remove,i)
+    end
   end
-  
+  for i=#remove,1,-1 do table.remove(theirb,remove[i]) end
+
+    
 end
 local function spawnEnemies()
   if (wave == 1) then
@@ -94,33 +121,46 @@ local function checkcollisions()
         table.insert(rem, i)
     end
   end
-  for i, remove in ipairs(rem) do table.remove(e,remove) end
+  for i=#rem,1,-1 do table.remove(e,rem[i]) end
+  
   rem ={}
-  for i,enemy in ipairs(e) do 
-    for j,bullet in ipairs(ourb) do 
+  for i,bullet in ipairs(ourb) do 
+    for j,enemy in ipairs(e) do 
       if (collide(bullet, enemy)) then 
-          table.insert(rem,j)
+          table.insert(rem,i)
           enemy.health = enemy.health - 34
       end
     end
   end
-  for i, remove in ipairs(rem) do table.remove(ourb,remove) end
+  for i=#rem,1,-1 do table.remove(ourb,rem[i]) end
+
+  rem = {}
+  for i,enemyb in ipairs(theirb) do 
+    if (collide(p, enemyb)) then 
+        lives = lives - 1
+        table.insert(rem, i)
+    end
+  end
+  for i=#rem,1,-1 do table.remove(theirb,rem[i]) end
+  
+
   
 end
 
 
 function love.update(dt)
   -- local speed = 250
+  totaltime = totaltime+ dt
   checkcollisions()
   tslbullet = tslbullet + dt
   tslship = tslship + dt
   if (tslbullet > obulcool) then tslbullet = tslbullet- obulcool shoot()  end
   if tslship > shipcool then tslship = tslship - shipcool spawnEnemies() end 
   updateBullets(dt, tslbullet)
-  if love.keyboard.isDown("left") then p.x = screencolide(p.x - p.speed * dt,800) end
-  if love.keyboard.isDown("right") then p.x = screencolide(p.x + p.speed * dt, 800) end
-  if love.keyboard.isDown("up") then p.y = screencolide(p.y - p.speed * dt, 600) end
-  if love.keyboard.isDown("down") then p.y = screencolide(p.y + p.speed * dt, 600) end
+  if love.keyboard.isDown("left") then p.x = screencolide(p.x - p.speed * dt,800-p.w) end
+  if love.keyboard.isDown("right") then p.x = screencolide(p.x + p.speed * dt, 800-p.w) end
+  if love.keyboard.isDown("up") then p.y = screencolide(p.y - p.speed * dt, 600-p.h) end
+  if love.keyboard.isDown("down") then p.y = screencolide(p.y + p.speed * dt, 600-p.h) end
 
 end
 
@@ -128,6 +168,11 @@ local function drawBullets()
   love.graphics.setColor(0.2, 0.29, 0.6)
 
   for i,bullet in ipairs(ourb) do
+    love.graphics.rectangle("fill", bullet.x, bullet.y, bullet.w, bullet.h)
+  end
+  love.graphics.setColor(0.0, 0.0, 0.6)
+
+  for i,bullet in ipairs(theirb) do
     love.graphics.rectangle("fill", bullet.x, bullet.y, bullet.w, bullet.h)
   end
   love.graphics.setColor(1, 0.8, 0.6)
@@ -140,9 +185,9 @@ end
 function love.draw()
   drawBullets()
   love.graphics.setColor(0.91, 0.29, 0.6)
-  love.graphics.rectangle("fill", p.x- p.w/2, p.y - p.h/2 , p.w, p.h)
+  love.graphics.rectangle("fill", p.x, p.y , p.w, p.h)
   love.graphics.setColor(1, 1, 1)
-  love.graphics.print("Use the arrow keys to move", 10, 10)
+  love.graphics.print("lives ".. lives, 10, 10)
 end
 
 
